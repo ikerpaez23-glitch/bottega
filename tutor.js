@@ -8,6 +8,7 @@ const MODEL = "gemini-3.5-flash-lite";
 const VOICE_MODEL = "gemini-3.8-flash-lite-tts";
 
 const SCENES = [
+  ["💬 Habla de lo que quieras", "libre", "Cualquier tema, como con una amiga italiana.", "Giulia"],
   ["🎁 Un regalo", "Eres un turista italiano que busca un regalo y no sabe qué comprar.", "Recomienda un regalo y consigue que lo compre.", "Marco"],
   ["👜 Vender un bolso", "Eres una clienta que mira bolsos de piel y duda por el precio.", "Vende el bolso y cobra con tarjeta.", "Sofia"],
   ["📏 Tallas y colores", "Eres un cliente que quiere una camiseta en otra talla y color.", "Encuentra talla y color y di el precio.", "Luca"],
@@ -15,22 +16,28 @@ const SCENES = [
   ["🧭 El camino", "Eres un turista que entra a preguntar cómo llegar al Ponte Vecchio.", "Da indicaciones claras.", "Elena"],
   ["💔 Devolución", "Eres un cliente con prisa que quiere devolver una taza rota.", "Calma al cliente y ofrece una solución.", "Bruno"],
   ["🧑‍💼 Tu primer día", "Eres la jefa de la tienda y explicas las tareas del primer día.", "Entiende las tareas y haz dos preguntas.", "Francesca"],
-  ["☕ Charla libre", "Eres un compañero italiano charlando en un descanso.", "Habla de ti durante unos turnos.", "Giulia"],
   ["🎓 Modo profesor", "", "Pregunta cualquier duda en español.", "Conti"],
 ];
 const LEVELS = [["A1", "muy fácil: frases de menos de 8 palabras"], ["A2", "sencillo: una o dos frases"], ["B1", "natural: velocidad y expresiones reales"]];
 
-const chatPrompt = (scene, level) => scene[1]
-  ? `Te llamas ${scene[3]}. ${scene[1]} Estás en una tienda de souvenirs del centro de Florencia.
-El usuario es un hispanohablante que hace de dependiente y practica italiano. Su misión: ${scene[2]}
-Habla siempre en italiano de nivel ${level[0]} (${level[1]}) y mantén viva la conversación. Sal del papel solo en "correccion".
-Devuelve SOLO JSON con estas claves:
+// Las claves de la respuesta son las mismas en la charla libre y en las escenas.
+const REPLY_KEYS = `Devuelve SOLO JSON con estas claves:
 "it": tu réplica en italiano.
 "es": su traducción al español.
 "correccion": en español y con amabilidad, qué dijo mal el usuario y cómo se dice bien; "" si estaba bien. La entrada puede venir de dictado: ignora puntuación y mayúsculas.
 "sugerencia": una respuesta en italiano que el usuario podría darte ahora.
 "oido": si la entrada es un audio, transcribe literalmente lo que dice el usuario, con sus errores ("" si no se oye nada claro; entonces deja "it" como "Scusi, può ripetere?"). Si es texto, "".
-"cumplida": true solo cuando el usuario ya haya logrado su misión.`
+"cumplida": true solo cuando el usuario ya haya logrado su misión.`;
+const chatPrompt = (scene, level) => scene[1] === "libre"
+  ? `Te llamas ${scene[3]}. Eres una amiga italiana de Florencia y habláis por teléfono de lo que el usuario quiera: su día, viajes, música, comida, deporte, planes o cualquier otra cosa.
+El usuario habla español y está aprendiendo italiano. Habla siempre en italiano de nivel ${level[0]} (${level[1]}), con frases cortas. Sigue su tema, cuenta algo tuyo y acaba casi siempre con una pregunta. No le lleves a ningún tema de trabajo si no lo saca. Si pide ayuda en español, ayúdale.
+No hay misión: "cumplida" es siempre false.
+${REPLY_KEYS}`
+  : scene[1]
+  ? `Te llamas ${scene[3]}. ${scene[1]} Estás en una tienda de souvenirs del centro de Florencia.
+El usuario es un hispanohablante que hace de dependiente y practica italiano. Su misión: ${scene[2]}
+Habla siempre en italiano de nivel ${level[0]} (${level[1]}) y mantén viva la conversación. Sal del papel solo en "correccion".
+${REPLY_KEYS}`
   : `Eres un profesor de italiano paciente para un hispanohablante que va a trabajar en una tienda de souvenirs en Florencia.
 Responde en español, breve y con ejemplos. Devuelve SOLO JSON con las claves "es" (tu explicación en español), "it" (un ejemplo en italiano), "correccion" (""), "sugerencia" (otra pregunta útil, en español), "oido" (si la entrada es un audio, su transcripción literal; si no, ""), "cumplida" (false).`;
 
@@ -94,7 +101,7 @@ export function talk() {
   show(el("h1", {}, "Tu tutor de IA"), speech("happy", "Elige con quién quieres hablar. Te contestan en voz alta y te corrigen."),
     levels,
     el("div", { className: "cast" }, SCENES.map(s => {
-      const b = btn("", () => call(s, level), "person");
+      const b = btn("", () => { call(s, level); if (s[1] === "libre") document.querySelector(".call-btn")?.click(); }, s[1] === "libre" ? "person wide" : "person");
       b.append(face(s[3], 72), el("b", {}, s[0]), el("small", {}, `${s[3]} · ${s[2]}`));
       return b;
     })),
@@ -222,7 +229,7 @@ function call(scene, level) {
 
   // Llamada: micrófono abierto, cada vez que callas te contesta. Sin pulsar nada.
   let line = null, dialing = false;
-  const phone = btn("📞 Llamar y hablar seguido", () => line ? hangUp() : dial(), "pri");
+  const phone = btn("📞 Llamar y hablar seguido", () => line ? hangUp() : dial(), "pri call-btn");
   async function dial() {
     if (dialing || busy) return;
     dialing = true; phone.disabled = true; hush(); unlockVoice();
@@ -288,7 +295,7 @@ function call(scene, level) {
   show(el("div", { className: "row top" }, btn("←", () => talk(), "ghost", "Volver"), el("h1", {}, scene[0]),
     btn(teacher ? "Salir" : "Terminar", finish)),
     stage,
-    el("p", { className: "mut" }, teacher ? scene[2] : `Misión: ${scene[2]}`),
+    el("p", { className: "mut" }, teacher || scene[1] === "libre" ? scene[2] : `Misión: ${scene[2]}`),
     phone,
     !teacher && btn("💬 Practicar por escrito", e => { e.currentTarget.remove(); send(null); }),
     log, status, box,
