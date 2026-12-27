@@ -192,3 +192,14 @@ export function standings(data, players, now = Date.now()) {
       weekXp: p?.week === weekKey(now) ? n(p.weekXp) : 0, streak: n(p?.streak) };
   });
 }
+
+// iPhone ofrece voces robóticas o de broma en italiano: hay que elegir, no coger la primera.
+const JOKE_VOICES = /eloquence|eddy|flo\b|grandma|grandpa|nonn[ao]|reed|rocko|sandy|shelley|compact.*eloq/i;
+export function bestVoice(voices) {
+  const score = v => {
+    const id = `${v.name} ${v.voiceURI}`;
+    return (JOKE_VOICES.test(id) ? -100 : 0) + (/premium/i.test(id) ? 40 : /enhanced|mejorada|natural|neural/i.test(id) ? 30 : 0)
+      + (/siri/i.test(id) ? 20 : /google/i.test(id) ? 15 : /alice|federica|emma|luca|elsa/i.test(id) ? 10 : 0);
+  };
+  return voices.filter(v => v.lang.replace("_", "-") === "it-IT").sort((a, b) => score(b) - score(a))[0];
+}

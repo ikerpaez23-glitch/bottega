@@ -48,4 +48,11 @@ assert.equal(L.readiness(UNITS, SHOP_IDS, {}), 0);
 assert.equal(L.pickSession(all, {}, 0).length, 5);
 assert.throws(() => L.restore('{"a":1}'));
 assert.equal(L.restore('{"xp":5,"progress":{},"mine":"x","key":"k"}').mine.length, 0);
+{
+  const { bestVoice } = await import("./logic.js");
+  const v = (name, voiceURI = name) => ({ name, voiceURI, lang: "it-IT" });
+  const list = [v("Eddy", "com.apple.eloquence.it-IT.Eddy"), v("Rocko"), v("Alice"), { name: "Samantha", voiceURI: "x", lang: "en-US" }];
+  if (bestVoice(list).name !== "Alice") throw new Error("voz de broma elegida");
+  if (bestVoice([...list, v("Federica (Premium)")]).name !== "Federica (Premium)") throw new Error("no prefiere la premium");
+}
 console.log("ok", all.length, "tarjetas,", UNITS.length, "unidades");

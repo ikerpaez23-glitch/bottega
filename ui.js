@@ -81,7 +81,7 @@ export function say(text, rate = prefs.rate, onDone) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "it-IT"; u.rate = rate;
   if (onDone) u.onend = u.onerror = onDone;
-  const v = speechSynthesis.getVoices().find(v => v.lang.replace("_", "-") === "it-IT");
+  const v = L.bestVoice(speechSynthesis.getVoices());
   if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
