@@ -55,4 +55,11 @@ assert.equal(L.restore('{"xp":5,"progress":{},"mine":"x","key":"k"}').mine.lengt
   if (bestVoice(list).name !== "Alice") throw new Error("voz de broma elegida");
   if (bestVoice([...list, v("Federica (Premium)")]).name !== "Federica (Premium)") throw new Error("no prefiere la premium");
 }
+{
+  const { readFileSync, existsSync } = await import("node:fs");
+  const { UNITS } = await import("./data.js");
+  const index = JSON.parse(readFileSync(new URL("./audio/index.json", import.meta.url)));
+  const missing = UNITS.flatMap(u => u.items).filter(([it]) => !/\bIker\b/.test(it) && !(index[it] && existsSync(new URL("./audio/" + index[it], import.meta.url))));
+  if (missing.length) throw new Error(`frases sin audio: ${missing.length} (ejecuta node audio.mjs)`);
+}
 console.log("ok", all.length, "tarjetas,", UNITS.length, "unidades");

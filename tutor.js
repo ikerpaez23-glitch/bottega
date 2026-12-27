@@ -2,9 +2,10 @@
 import { FIREBASE, SITE_KEY } from "./config.js";
 import * as L from "./logic.js";
 import { face } from "./art.js";
-import { S, allItems, persist, el, btn, show, say, unlockVoice, SR, answerBox, speech, reward, confetti, chime } from "./ui.js";
+import { S, allItems, persist, el, btn, show, say, unlockVoice, hush, SR, answerBox, speech, reward, confetti, chime } from "./ui.js";
 
 const MODEL = "gemini-3.5-flash-lite";
+const LIVE_MODEL = "gemini-4-live";
 
 const SCENES = [
   ["🎁 Un regalo", "Eres un turista italiano que busca un regalo y no sabe qué comprar.", "Recomienda un regalo y consigue que lo compre.", "Marco"],
@@ -31,6 +32,13 @@ Devuelve SOLO JSON con estas claves:
 "cumplida": true solo cuando el usuario ya haya logrado su misión.`
   : `Eres un profesor de italiano paciente para un hispanohablante que va a trabajar en una tienda de souvenirs en Florencia.
 Responde en español, breve y con ejemplos. Devuelve SOLO JSON con las claves "es" (tu explicación en español), "it" (un ejemplo en italiano), "correccion" (""), "sugerencia" (otra pregunta útil, en español), "cumplida" (false).`;
+
+const livePrompt = (scene, level) => (scene[1]
+  ? `Te llamas ${scene[3]}. ${scene[1]} Estás en una tienda de souvenirs del centro de Florencia. El usuario hace de dependiente. Su misión: ${scene[2]}`
+  : `Eres un profesor de italiano paciente y conversas con el usuario sobre su trabajo en una tienda de souvenirs de Florencia.`)
+  + ` El usuario habla español y está practicando italiano de nivel ${level[0]} (${level[1]}).
+Es una llamada de voz: habla en italiano, despacio y claro, con frases cortas, y acaba tu turno para que conteste.
+Si se equivoca, dile en una frase en español cómo se dice y sigue en italiano. Si te pide ayuda en español, ayúdale.`;
 
 const SUMMARY = `Acaba la conversación. Evalúa SOLO las frases del usuario. Devuelve SOLO JSON:
 {"nota": entero de 0 a 10, "resumen": "dos frases en español, animando", "errores": [{"mal": "lo que dijo", "bien": "cómo se dice"}], "palabras": [{"it": "", "es": ""}]}
@@ -184,6 +192,59 @@ function call(scene, level) {
     }
   }
 
+  // Llamada en directo: micrófono abierto y el tutor contesta con voz, sin pulsar nada.
+  let line = null, dialing = false;
+  const phone = btn("📞 Llamar y hablar seguido", () => line ? hangUp() : dial(), "pri");
+  async function dial() {
+    if (dialing) return;
+    dialing = true; phone.disabled = true; hush(); unlockVoice();
+    state("thinking", "está descolgando…"); status.textContent = "";
+    let session;
+    try {
+      const { gen, ai } = await connect();
+      session = await gen.getLiveGenerativeModel(ai, {
+        model: LIVE_MODEL, systemInstruction: livePrompt(scene, level),
+        generationConfig: {
+          responseModalities: [gen.ResponseModality.AUDIO],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: /Sofia|Elena|Francesca|Giulia|Conti/.test(scene[3]) ? "Kore" : "Puck" } } },
+        },
+      }).connect();
+      const audio = await gen.startAudioConversation(session);
+      if (gone()) { await audio.stop(); await session.close(); return; }
+      await session.sendTextRealtime("(Descuelga y empieza tú la conversación.)");
+      line = { session, audio, start: Date.now() };
+      // La librería no avisa si el servidor corta ni al cambiar de pantalla: se vigila.
+      line.watch = setInterval(() => {
+        if (gone()) hangUp();
+        else if (!session.inConversation) hangUp("Se ha cortado la llamada (duran unos 10 minutos como mucho). Vuelve a llamar.");
+      }, 1000);
+      phone.textContent = "📵 Colgar";
+      state("talking", "está al teléfono");
+      status.textContent = "Habla cuando quieras. Te escucha todo el rato.";
+    } catch (e) {
+      session?.close();
+      state("");
+      status.textContent = /NotAllowed|Permission/.test(`${e.name} ${e.message}`) ? "Da permiso al micrófono para poder llamar." : explain(e);
+    } finally {
+      dialing = false; phone.disabled = false;
+    }
+  }
+  async function hangUp(why = "Llamada terminada.") {
+    if (!line) return;
+    const { session, audio, start, watch } = line;
+    line = null;
+    clearInterval(watch);
+    phone.textContent = "📞 Llamar y hablar seguido";
+    state(""); status.textContent = why;
+    await audio.stop(); await session.close();
+    const secs = Math.round((Date.now() - start) / 1000);
+    const d = L.today(S);
+    d.secs += secs;
+    // Menos de un minuto no cuenta como conversación.
+    if (secs >= 60) { S.talks++; d.talks++; reward(15); }
+    persist();
+  }
+
   // En modo profesor se pregunta en español.
   const box = answerBox(send, teacher ? { placeholder: "Escribe tu duda", lang: () => "es-ES" } : {});
   box.classList.add("call");
@@ -191,7 +252,8 @@ function call(scene, level) {
     btn(teacher ? "Salir" : "Terminar", finish)),
     stage,
     el("p", { className: "mut" }, teacher ? scene[2] : `Misión: ${scene[2]}`),
-    !teacher && btn("📞 Empezar la conversación", e => { e.currentTarget.remove(); send(null); }, "pri"),
+    phone,
+    !teacher && btn("💬 Practicar por escrito", e => { e.currentTarget.remove(); send(null); }),
     log, status, box,
     !SR && el("p", { className: "mut" }, "Este navegador no reconoce voz. Dicta con el micrófono del teclado."));
 }

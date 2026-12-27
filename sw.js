@@ -1,5 +1,5 @@
 // Guarda la app entera al instalar. Después: red primero (así llegan las mejoras) y copia sin conexión.
-const CACHE = "bottega-7";
+const CACHE = "bottega-8";
 const FILES = ["./", "index.html", "style.css", "app.js", "ui.js", "lesson.js", "tutor.js", "more.js", "league.js", "art.js", "logic.js", "config.js", "data.js", "manifest.webmanifest", "icon.png"];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
@@ -11,7 +11,7 @@ self.addEventListener("fetch", e => {
   e.respondWith(caches.open(CACHE).then(async cache => {
     try {
       const res = await fetch(e.request);
-      if (res.ok) cache.put(e.request, res.clone());
+      if (res.status === 200) cache.put(e.request, res.clone());
       return res;
     } catch (err) {
       const hit = await cache.match(e.request);

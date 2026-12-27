@@ -75,15 +75,33 @@ export function cat(mood = "happy", size = 96) {
 export const speech = (mood, text) => el("div", { className: "speech" }, cat(mood, 76), el("p", {}, text));
 
 /* ---------- voz, micrófono y sonidos ---------- */
-export function say(text, rate = prefs.rate, onDone) {
-  if (!window.speechSynthesis) return;
-  speechSynthesis.cancel();
+// Las frases de las lecciones están grabadas (audio.mjs); lo demás lo lee la voz del móvil.
+let clips = {};
+fetch("audio/index.json").then(r => r.json()).then(j => { clips = j; }).catch(() => {});
+const player = new Audio();
+// iPhone solo deja sonar un reproductor que ya haya arrancado con un toque.
+addEventListener("pointerdown", () => {
+  player.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+  player.play().catch(() => {});
+}, { once: true });
+export const hush = () => { player.pause(); window.speechSynthesis?.cancel(); };
+function deviceVoice(text, rate, onDone) {
+  if (!window.speechSynthesis) return onDone?.();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "it-IT"; u.rate = rate;
   if (onDone) u.onend = u.onerror = onDone;
   const v = L.bestVoice(speechSynthesis.getVoices());
   if (v) u.voice = v;
   speechSynthesis.speak(u);
+}
+export function say(text, rate = prefs.rate, onDone) {
+  hush();
+  const file = clips[text];
+  if (!file) return deviceVoice(text, rate, onDone);
+  player.src = "audio/" + file;
+  player.defaultPlaybackRate = player.playbackRate = rate / 0.9; // 0.9 = velocidad «Normal»
+  player.onended = onDone ?? null;
+  player.play().catch(e => { if (e.name !== "AbortError") deviceVoice(text, rate, onDone); });
 }
 // iPhone solo deja sonar la voz si arranca desde un toque, antes de esperar a la red.
 export const unlockVoice = () => window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
@@ -92,7 +110,7 @@ export const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export function mic(onText, status, label = "🎤 Hablar", lang = () => "it-IT") {
   if (!SR) return null;
   return btn(label, () => {
-    window.speechSynthesis?.cancel();
+    hush();
     const r = new SR();
     r.lang = lang();
     r.onresult = e => { status.textContent = ""; onText(e.results[0][0].transcript); };

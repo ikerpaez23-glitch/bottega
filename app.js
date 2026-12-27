@@ -1,6 +1,6 @@
 // Navegación, bienvenida y recorrido.
 import * as L from "./logic.js";
-import { S, allUnits, allItems, persist, applyTheme, el, btn, show, bar, say, speech, cat, toast, chime, confetti, checkAchievements } from "./ui.js";
+import { hush, S, allUnits, allItems, persist, applyTheme, el, btn, show, bar, say, speech, cat, toast, chime, confetti, checkAchievements } from "./ui.js";
 import { lesson, prices, placement } from "./lesson.js";
 import { goals, stats, settings } from "./more.js";
 import { talk } from "./tutor.js";
@@ -134,7 +134,7 @@ function welcome() {
 
 const TABS = { home, ranking: () => ranking(), goals, talk: () => talk(), stats, settings: () => settings(welcome) };
 function go(tab) {
-  window.speechSynthesis?.cancel();
+  hush();
   document.querySelectorAll("nav button").forEach(b =>
     b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   TABS[tab]();
