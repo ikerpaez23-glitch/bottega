@@ -10,3 +10,6 @@ export const FIREBASE = {
   appId: "1:969259031111:web:ee35da0a24cdf86b7b6f62",
 };
 export const SITE_KEY = "6Ld8RlIuAAAAAAE9Bnc1cHDLzuQGeir16Kmbr7wL";
+
+// Servidor de permisos para la voz en directo (vacío = llamada por turnos).
+export const LIVE_URL = "https://bottega-voz.gastoluz.workers.dev";

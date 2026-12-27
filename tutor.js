@@ -1,5 +1,6 @@
 // Tutor con Gemini: llamada por turnos, modo profesor y resumen final.
-import { FIREBASE, SITE_KEY } from "./config.js";
+import { FIREBASE, SITE_KEY, LIVE_URL } from "./config.js";
+import * as live from "./live.js";
 import * as L from "./logic.js";
 import { face } from "./art.js";
 import { S, allItems, persist, el, btn, show, say, play, unlockVoice, hush, SR, answerBox, speech, reward, confetti, chime } from "./ui.js";
@@ -18,6 +19,7 @@ const SCENES = [
   ["🧑‍💼 Tu primer día", "Eres la jefa de la tienda y explicas las tareas del primer día.", "Entiende las tareas y haz dos preguntas.", "Francesca"],
   ["🎓 Modo profesor", "", "Pregunta cualquier duda en español.", "Conti"],
 ];
+const voiceOf = scene => /Sofia|Elena|Francesca|Giulia|Conti/.test(scene[3]) ? "Kore" : "Puck";
 const LEVELS = [["A1", "muy fácil: frases de menos de 8 palabras"], ["A2", "sencillo: una o dos frases"], ["B1", "natural: velocidad y expresiones reales"]];
 
 // Las claves de la respuesta son las mismas en la charla libre y en las escenas.
@@ -41,6 +43,11 @@ ${REPLY_KEYS}`
   : `Eres un profesor de italiano paciente para un hispanohablante que va a trabajar en una tienda de souvenirs en Florencia.
 Responde en español, breve y con ejemplos. Devuelve SOLO JSON con las claves "es" (tu explicación en español), "it" (un ejemplo en italiano), "correccion" (""), "sugerencia" (otra pregunta útil, en español), "oido" (si la entrada es un audio, su transcripción literal; si no, ""), "cumplida" (false).`;
 
+// Hablando en directo no hay JSON: se corrige de viva voz.
+const livePrompt = (scene, level) => chatPrompt(scene, level).replace(REPLY_KEYS,
+  "Responde solo con tu réplica hablada, corta. Si el usuario comete un error, di la forma correcta con naturalidad antes de seguir. Si pide ayuda en español, ayúdale.")
+  .replace('"cumplida" es siempre false.', "");
+
 const SUMMARY = `Acaba la conversación. Evalúa SOLO las frases del usuario. Devuelve SOLO JSON:
 {"nota": entero de 0 a 10, "resumen": "dos frases en español, animando", "errores": [{"mal": "lo que dijo", "bien": "cómo se dice"}], "palabras": [{"it": "", "es": ""}]}
 "errores": como mucho 5. "palabras": hasta 6 palabras o frases útiles que salieron en la conversación.`;
@@ -51,8 +58,8 @@ let sdk;
 function connect() {
   sdk ??= Promise.all(["app", "app-check", "ai"].map(n => import(`${SDK}${n}.js`))).then(([core, check, gen]) => {
     const app = core.initializeApp(FIREBASE);
-    check.initializeAppCheck(app, { provider: new check.ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: true });
-    return { gen, ai: gen.getAI(app, { backend: new gen.GoogleAIBackend() }) };
+    const guard = check.initializeAppCheck(app, { provider: new check.ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: true });
+    return { gen, ai: gen.getAI(app, { backend: new gen.GoogleAIBackend() }), appToken: async () => (await check.getToken(guard)).token };
   }).catch(e => { sdk = null; throw e; });
   return sdk;
 }
@@ -126,7 +133,7 @@ function call(scene, level) {
     const end = () => { state(""); done(); };
     const device = () => say(words, rate, end);
     try {
-      const url = await voiced(words, /Sofia|Elena|Francesca|Giulia|Conti/.test(scene[3]) ? "Kore" : "Puck");
+      const url = await voiced(words, voiceOf(scene));
       if (gone()) return done();
       state("talking", "está hablando…");
       play(url, rate, end, device);
@@ -239,6 +246,7 @@ function call(scene, level) {
       await ctx.resume();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       if (gone()) { stream.getTracks().forEach(x => x.stop()); ctx.close(); return; }
+      if (LIVE_URL && !teacher && await direct(ctx, stream)) return;
       const source = ctx.createMediaStreamSource(stream);
       // shortcut: ScriptProcessor está obsoleto pero va en todos los móviles; pasar a AudioWorklet si lo quitan.
       const node = ctx.createScriptProcessor(4096, 1, 1);
@@ -278,6 +286,48 @@ function call(scene, level) {
       dialing = false; phone.disabled = false;
     }
   }
+  // Voz en directo. Si falla al conectar, sigue la llamada por turnos.
+  async function direct(ctx, stream) {
+    const call = line = { start: Date.now(), said: false };
+    const release = () => { stream.getTracks().forEach(x => x.stop()); ctx.close(); };
+    state("thinking", "está descolgando…");
+    try {
+      const { appToken } = await connect();
+      const close = await live.open({ ctx, stream, appToken: await appToken(), voiceName: voiceOf(scene),
+        system: livePrompt(scene, level),
+        on: {
+          state: name => line === call && (gone() ? hangUp() : state(name, name === "talking" ? "está hablando…" : "te escucha…")),
+          turn: heardTurn,
+          closed: () => line === call && hangUp("Se ha cortado (límite por minuto o duración). Espera un momento y vuelve a llamar."),
+        } });
+      if (line !== call || gone()) { close(); release(); return true; }
+      call.close = () => { clearInterval(call.tick); close(); release(); };
+      const before = L.today(S).call ?? 0;
+      const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+      call.tick = setInterval(() => {
+        if (gone()) return hangUp();
+        const secs = (Date.now() - call.start) / 1000;
+        status.textContent = `⏱ En directo ${clock(secs)} · hoy llevas ${clock(before + secs)}`;
+      }, 500);
+      phone.textContent = "📵 Colgar";
+      return true;
+    } catch (e) {
+      console.warn("voz en directo:", e.message);
+      if (line === call) line = null;
+      else { release(); return true; }
+      return false;
+    }
+  }
+  function heardTurn(said, reply) {
+    if (said) {
+      log.append(el("div", { className: "msg me" }, said));
+      turns++;
+      const d = L.today(S);
+      d.msgs++; reward(3);
+    }
+    if (reply) log.append(bubble({ it: reply }));
+    history = [...history.slice(-30), { role: "user", parts: [{ text: said || "(sigue)" }] }, { role: "model", parts: [{ text: reply || "…" }] }];
+  }
   function hangUp(why = "Llamada terminada.") {
     if (!line) return;
     const { close, start } = line;
@@ -285,7 +335,9 @@ function call(scene, level) {
     close?.(); hush();
     phone.textContent = "📞 Llamar y hablar seguido";
     state(""); status.textContent = why;
-    L.today(S).secs += Math.min(1800, Math.round((Date.now() - start) / 1000));
+    const secs = Math.min(1800, Math.round((Date.now() - start) / 1000));
+    const d = L.today(S);
+    d.secs += secs; d.call = (d.call ?? 0) + secs;
     persist();
   }
 

@@ -69,4 +69,24 @@ assert.equal(L.restore('{"xp":5,"progress":{},"mine":"x","key":"k"}').mine.lengt
   const w = wav([new Float32Array(48000)], 48000);
   if (w.length !== 44 + 32000 || new DataView(w.buffer).getUint32(24, true) !== 16000) throw new Error("WAV mal formado");
 }
+// voz en directo: audio de ida y vuelta, y el servidor solo acepta tokens de App Check buenos
+{
+  const live = await import("./live.js");
+  const back = live.floats(live.b64(live.pcm16(new Float32Array([0, 0.5, -0.5, 2]))));
+  assert.ok(Math.abs(back[1] - 0.5) < 1e-3 && Math.abs(back[2] + 0.5) < 1e-3 && back[3] > 0.99);
+  const { valid } = await import("./worker/worker.js");
+  const { FIREBASE } = await import("./config.js");
+  const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  const keys = [{ ...await crypto.subtle.exportKey("jwk", pair.publicKey), kid: "k" }];
+  const n = FIREBASE.appId.split(":")[1], part = o => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const token = async body => {
+    const head = `${part({ alg: "RS256", kid: "k" })}.${part({ iss: `https://firebaseappcheck.googleapis.com/${n}`, aud: [`projects/${n}`], exp: 2000, ...body })}`;
+    return `${head}.${Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, Buffer.from(head))).toString("base64url")}`;
+  };
+  assert.equal(await valid(await token({}), keys, 1000), true);
+  assert.equal(await valid(await token({}), keys, 3000), false);
+  assert.equal(await valid(await token({ aud: ["projects/1"] }), keys, 1000), false);
+  assert.equal(await valid((await token({})).slice(0, -8) + "AAAAAAAA", keys, 1000), false);
+  assert.equal(await valid("basura", keys, 1000), false);
+}
 console.log("ok", all.length, "tarjetas,", UNITS.length, "unidades");

@@ -1,6 +1,6 @@
 // Guarda la app entera al instalar. Después: red primero (así llegan las mejoras) y copia sin conexión.
-const CACHE = "bottega-12";
-const FILES = ["./", "index.html", "style.css", "app.js", "ui.js", "lesson.js", "tutor.js", "more.js", "league.js", "art.js", "logic.js", "config.js", "data.js", "manifest.webmanifest", "icon.png"];
+const CACHE = "bottega-13";
+const FILES = ["./", "index.html", "style.css", "app.js", "ui.js", "lesson.js", "tutor.js", "live.js", "more.js", "league.js", "art.js", "logic.js", "config.js", "data.js", "manifest.webmanifest", "icon.png"];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" }))))));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(keys =>
