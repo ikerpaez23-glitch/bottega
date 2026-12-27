@@ -84,7 +84,7 @@ function home() {
         btn("▶ Lección", () => lesson(all[open].items, { onExit: home, unit: all[open] }), "pri"))),
     el("button", { type: "button", className: "promo", onclick: () => go("talk") },
       el("span", { className: "faces" }, face("Sofia", 48), face("Marco", 48), face("Giulia", 48)),
-      el("span", {}, el("b", {}, "Tutor de IA"), el("small", {}, "Habla en italiano con clientes de la tienda"))),
+      el("span", {}, el("b", {}, "Tutor de IA"), el("small", {}, "Llámales y habla de lo que quieras"))),
     league,
     el("div", { className: "tiles quick" },
       due.length > 0 && btn(`🔁 Repasar (${due.length})`, () => lesson(due, { onExit: home, review: true })),
