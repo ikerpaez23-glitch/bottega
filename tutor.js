@@ -1,7 +1,8 @@
 // Tutor con Gemini: llamada por turnos, modo profesor y resumen final.
+import { FIREBASE, SITE_KEY } from "./config.js";
 import * as L from "./logic.js";
 import { face } from "./art.js";
-import { S, allItems, persist, put, toast, getKey, el, btn, show, say, unlockVoice, SR, answerBox, speech, reward, confetti, chime } from "./ui.js";
+import { S, allItems, persist, el, btn, show, say, unlockVoice, SR, answerBox, speech, reward, confetti, chime } from "./ui.js";
 
 const MODEL = "gemini-3.5-flash-lite";
 
@@ -35,63 +36,51 @@ const SUMMARY = `Acaba la conversación. Evalúa SOLO las frases del usuario. De
 {"nota": entero de 0 a 10, "resumen": "dos frases en español, animando", "errores": [{"mal": "lo que dijo", "bien": "cómo se dice"}], "palabras": [{"it": "", "es": ""}]}
 "errores": como mucho 5. "palabras": hasta 6 palabras o frases útiles que salieron en la conversación.`;
 
+const SDK = "https://www.gstatic.com/firebasejs/13.5.1/firebase-";
+let sdk;
+// El SDK solo se descarga al usar el tutor: las lecciones siguen sin dependencias.
+function connect() {
+  sdk ??= Promise.all(["app", "app-check", "ai"].map(n => import(`${SDK}${n}.js`))).then(([core, check, gen]) => {
+    const app = core.initializeApp(FIREBASE);
+    check.initializeAppCheck(app, { provider: new check.ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: true });
+    return { gen, ai: gen.getAI(app, { backend: new gen.GoogleAIBackend() }) };
+  }).catch(e => { sdk = null; throw e; });
+  return sdk;
+}
+
 async function ask(system, history) {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": getKey() },
-    signal: AbortSignal.timeout(30000),
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: system }] },
-      contents: history,
-      generationConfig: { responseMimeType: "application/json" },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(res.status === 429 ? "Has llegado al tope gratis de Gemini. Espera un minuto; si sigue, vuelve mañana. Las lecciones funcionan igual."
-      : [400, 401, 403].includes(res.status) ? "Gemini rechaza la petición. Revisa la clave en Ajustes."
-      : `Gemini ha fallado (${res.status}). Prueba otra vez.`);
-  }
-  const data = await res.json();
-  const raw = data.candidates?.[0]?.content?.parts?.map(p => p.text ?? "").join("") ?? "";
+  const { gen, ai } = await connect();
+  const model = gen.getGenerativeModel(ai,
+    { model: MODEL, systemInstruction: system, generationConfig: { responseMimeType: "application/json" } },
+    { timeout: 30000 });
+  const raw = (await model.generateContent({ contents: history })).response.text();
   const out = JSON.parse(raw);
   if (!out || typeof out !== "object") throw new Error("Respuesta vacía. Prueba otra vez.");
   return { raw, out };
 }
 
-const explain = e => e.name === "TimeoutError" || e instanceof TypeError ? "Sin conexión o Gemini tarda demasiado."
-  : e instanceof SyntaxError ? "Respuesta ilegible. Prueba otra vez." : e.message;
+const explain = e => e instanceof SyntaxError ? "Respuesta ilegible. Prueba otra vez."
+  : e.customErrorData?.status === 429 ? "Habéis llegado al tope gratis de hoy. Espera un minuto; si sigue, volved mañana. Las lecciones funcionan igual."
+  : e instanceof TypeError || /abort|time.?out|network|failed to fetch|load failed/i.test(e.message) ? "Sin conexión o el tutor tarda demasiado."
+  : e.message === "Respuesta vacía. Prueba otra vez." ? e.message
+  : `El tutor ha fallado (${e.customErrorData?.status ?? e.code ?? "?"}). Prueba otra vez.`;
 const text = v => typeof v === "string" ? v : "";
-
-function keyCard() {
-  const input = el("input", { type: "password", placeholder: "Pega aquí tu clave", aria: "Clave de Gemini", autocomplete: "off" });
-  return el("section", { className: "card" }, el("h2", {}, "🔑 Activa tu tutor (2 minutos, gratis)"),
-    el("ol", {},
-      el("li", {}, "Abre ", el("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener" }, "aistudio.google.com/apikey"), " con tu cuenta de Google."),
-      el("li", {}, "Pulsa «Crear clave de API» y cópiala."),
-      el("li", {}, "Pégala aquí.")),
-    input,
-    btn("Activar tutor", () => {
-      if (!input.value.trim()) return toast("Falta la clave.");
-      put("key", input.value.trim()); toast("¡Tutor activado!"); talk();
-    }, "pri"),
-    el("p", { className: "mut" }, "Se guarda solo en este móvil. En el plan gratis Google puede usar lo que escribas para mejorar sus modelos: no digas datos personales."));
-}
 
 let level = LEVELS[1];
 export function talk() {
-  const ready = !!getKey();
   const levels = el("div", { className: "tiles" }, LEVELS.map(l => {
     const b = btn(l[0], () => { level = l; levels.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
     b.setAttribute("aria-pressed", l === level);
     return b;
   }));
   show(el("h1", {}, "Tu tutor de IA"), speech("happy", "Elige con quién quieres hablar. Te contestan en voz alta y te corrigen."),
-    !ready && keyCard(), levels,
+    levels,
     el("div", { className: "cast" }, SCENES.map(s => {
-      const b = btn("", () => ready ? call(s, level) : toast("Primero activa el tutor con tu clave."), "person");
+      const b = btn("", () => call(s, level), "person");
       b.append(face(s[3], 72), el("b", {}, s[0]), el("small", {}, `${s[3]} · ${s[2]}`));
       return b;
-    })));
+    })),
+    el("p", { className: "mut" }, "Google puede usar lo que escribas o dictes para mejorar sus modelos: no digas datos personales."));
 }
 
 function call(scene, level) {

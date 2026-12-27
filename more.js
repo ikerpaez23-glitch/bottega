@@ -2,7 +2,7 @@
 import { SHOP_IDS } from "./data.js";
 import * as L from "./logic.js";
 import { PLAYERS } from "./config.js";
-import { S, prefs, allUnits, persist, replaceState, applyTheme, put, getKey, el, btn, show, bar, toast, say, chime, confetti, checkAchievements } from "./ui.js";
+import { S, prefs, allUnits, persist, replaceState, applyTheme, el, btn, show, bar, toast, say, chime, confetti, checkAchievements } from "./ui.js";
 
 const card = (...kids) => el("section", { className: "card" }, kids);
 const stat = (value, label) => el("p", {}, el("b", {}, String(value)), label);
@@ -107,8 +107,7 @@ async function exportData() {
 }
 
 export function settings(onReset) {
-  // ajustes generales, tutor, copia de seguridad
-  const key = el("input", { type: "password", value: getKey(), autocomplete: "off" });
+  // ajustes generales y copia de seguridad
   const picker = el("input", { type: "file", accept: "application/json,.json" });
   picker.onchange = async () => {
     try {
@@ -124,11 +123,6 @@ export function settings(onReset) {
       select("Velocidad de la voz", [[0.7, "Lenta"], [0.9, "Normal"], [1.05, "Rápida"]], prefs.rate, v => { prefs.rate = +v; persist(); say("Buongiorno, posso aiutarla?"); }),
       select("Sonidos", [["true", "Sí"], ["false", "No"]], prefs.sound, v => { prefs.sound = v === "true"; persist(); chime("ok"); }),
       select("Animaciones", [["true", "Sí"], ["false", "No"]], prefs.anim, v => { prefs.anim = v === "true"; persist(); })),
-    card(el("h2", {}, "Tutor"),
-      el("label", {}, "Clave de Gemini (se guarda solo en este móvil)", key),
-      btn("Guardar clave", () => { put("key", key.value.trim()); toast("Clave guardada."); }, "pri"),
-      el("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener" }, "Crear una clave gratis"),
-      el("p", { className: "mut" }, "En el plan gratis, Google puede usar lo que escribas para mejorar sus modelos. No digas datos personales.")),
     card(el("h2", {}, "Tu progreso"),
       btn("Guardar una copia", exportData),
       el("label", {}, "Recuperar una copia", picker),

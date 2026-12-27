@@ -4,7 +4,6 @@ import * as L from "./logic.js";
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 export const put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-export const getKey = () => load("key", "");
 
 export let S = { ...L.blank(), ...load("bottega", {}) };
 if (!Object.keys(S.progress).length) S.progress = load("progress", {}); // de la primera versión
