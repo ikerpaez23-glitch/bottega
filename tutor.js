@@ -2,10 +2,10 @@
 import { FIREBASE, SITE_KEY } from "./config.js";
 import * as L from "./logic.js";
 import { face } from "./art.js";
-import { S, allItems, persist, el, btn, show, say, unlockVoice, hush, SR, answerBox, speech, reward, confetti, chime } from "./ui.js";
+import { S, allItems, persist, el, btn, show, say, play, unlockVoice, hush, SR, answerBox, speech, reward, confetti, chime } from "./ui.js";
 
 const MODEL = "gemini-3.5-flash-lite";
-const LIVE_MODEL = "gemini-4-live";
+const VOICE_MODEL = "gemini-3.8-flash-lite-tts";
 
 const SCENES = [
   ["🎁 Un regalo", "Eres un turista italiano que busca un regalo y no sabe qué comprar.", "Recomienda un regalo y consigue que lo compre.", "Marco"],
@@ -29,16 +29,10 @@ Devuelve SOLO JSON con estas claves:
 "es": su traducción al español.
 "correccion": en español y con amabilidad, qué dijo mal el usuario y cómo se dice bien; "" si estaba bien. La entrada puede venir de dictado: ignora puntuación y mayúsculas.
 "sugerencia": una respuesta en italiano que el usuario podría darte ahora.
+"oido": si la entrada es un audio, transcribe literalmente lo que dice el usuario, con sus errores ("" si no se oye nada claro; entonces deja "it" como "Scusi, può ripetere?"). Si es texto, "".
 "cumplida": true solo cuando el usuario ya haya logrado su misión.`
   : `Eres un profesor de italiano paciente para un hispanohablante que va a trabajar en una tienda de souvenirs en Florencia.
-Responde en español, breve y con ejemplos. Devuelve SOLO JSON con las claves "es" (tu explicación en español), "it" (un ejemplo en italiano), "correccion" (""), "sugerencia" (otra pregunta útil, en español), "cumplida" (false).`;
-
-const livePrompt = (scene, level) => (scene[1]
-  ? `Te llamas ${scene[3]}. ${scene[1]} Estás en una tienda de souvenirs del centro de Florencia. El usuario hace de dependiente. Su misión: ${scene[2]}`
-  : `Eres un profesor de italiano paciente y conversas con el usuario sobre su trabajo en una tienda de souvenirs de Florencia.`)
-  + ` El usuario habla español y está practicando italiano de nivel ${level[0]} (${level[1]}).
-Es una llamada de voz: habla en italiano, despacio y claro, con frases cortas, y acaba tu turno para que conteste.
-Si se equivoca, dile en una frase en español cómo se dice y sigue en italiano. Si te pide ayuda en español, ayúdale.`;
+Responde en español, breve y con ejemplos. Devuelve SOLO JSON con las claves "es" (tu explicación en español), "it" (un ejemplo en italiano), "correccion" (""), "sugerencia" (otra pregunta útil, en español), "oido" (si la entrada es un audio, su transcripción literal; si no, ""), "cumplida" (false).`;
 
 const SUMMARY = `Acaba la conversación. Evalúa SOLO las frases del usuario. Devuelve SOLO JSON:
 {"nota": entero de 0 a 10, "resumen": "dos frases en español, animando", "errores": [{"mal": "lo que dijo", "bien": "cómo se dice"}], "palabras": [{"it": "", "es": ""}]}
@@ -65,6 +59,22 @@ async function ask(system, history) {
   const out = JSON.parse(raw);
   if (!out || typeof out !== "object") throw new Error("Respuesta vacía. Prueba otra vez.");
   return { raw, out };
+}
+
+// Voz natural de Gemini para el tutor; si no queda cupo, habla la voz del móvil.
+const spoken = new Map();
+async function voiced(words, voiceName) {
+  const id = voiceName + words;
+  if (!spoken.has(id)) {
+    const { gen, ai } = await connect();
+    const res = await gen.getGenerativeModel(ai, { model: VOICE_MODEL, generationConfig: {
+      responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+    } }, { timeout: 20000 }).generateContent(words);
+    const data = res.response.inlineDataParts()?.[0]?.inlineData;
+    if (!data) throw new Error("sin audio");
+    spoken.set(id, `data:${data.mimeType};base64,${data.data}`);
+  }
+  return spoken.get(id);
 }
 
 const explain = e => e instanceof SyntaxError ? "Respuesta ilegible. Prueba otra vez."
@@ -104,13 +114,25 @@ function call(scene, level) {
   const mood = el("p", {}, scene[3]);
   const stage = el("div", { className: "stage" }, face(scene[3], 128), mood);
   const state = (name, label) => { stage.className = "stage " + name; mood.textContent = label ? `${scene[3]} ${label}` : scene[3]; };
-  const speak = (words, rate) => { state("talking", "está hablando…"); say(words, rate, () => state("")); };
+  const speak = (words, rate) => new Promise(async done => {
+    state("thinking", "va a hablar…");
+    const end = () => { state(""); done(); };
+    const device = () => say(words, rate, end);
+    try {
+      const url = await voiced(words, /Sofia|Elena|Francesca|Giulia|Conti/.test(scene[3]) ? "Kore" : "Puck");
+      if (gone()) return done();
+      state("talking", "está hablando…");
+      play(url, rate, end, device);
+    } catch { if (gone()) done(); else device(); }
+    setTimeout(done, 30000); // por si el móvil no avisa del final
+  });
 
-  async function send(said) {
+  async function send(said, audio) {
     if (busy) return;
     busy = true;
     unlockVoice();
-    const turn = { role: "user", parts: [{ text: said ?? "(Empieza tú la conversación.)" }] };
+    const turn = { role: "user", parts: [audio ? { inlineData: { mimeType: "audio/wav", data: audio } }
+      : { text: said ?? "(Empieza tú la conversación.)" }] };
     const mine = said && el("div", { className: "msg me" }, said);
     if (mine) log.append(mine);
     status.textContent = "";
@@ -122,7 +144,11 @@ function call(scene, level) {
       const { raw, out } = await ask(system, recent);
       if (gone()) return;
       if (!text(out.it) && !text(out.es)) throw new Error("Respuesta vacía. Prueba otra vez.");
-      history = [...recent, { role: "model", parts: [{ text: raw }] }];
+      said = said ?? (text(out.oido) || undefined);
+      if (audio && said) log.append(el("div", { className: "msg me" }, said));
+      // En el historial se guarda el texto, no el audio.
+      history = [...history.slice(-20), audio ? { role: "user", parts: [{ text: said ?? "(no se ha oído bien)" }] } : turn,
+        { role: "model", parts: [{ text: raw }] }];
       if (text(out.correccion)) log.append(el("p", { className: "fix" }, "✏️ " + out.correccion));
       log.append(bubble(out));
       status.textContent = "";
@@ -134,8 +160,9 @@ function call(scene, level) {
         if (out.cumplida === true && !won) { won = true; reward(10); confetti(); chime("win"); log.append(el("p", { className: "good-text" }, "🏅 ¡Misión cumplida! +10 XP")); }
       }
       last = Date.now();
-      if (teacher) state(""); else speak(out.it);
       status.scrollIntoView({ block: "nearest" });
+      if (teacher && !line) state(""); else await speak(teacher ? `${text(out.es)} ${text(out.it)}` : out.it);
+      return true;
     } catch (e) {
       mine?.remove();
       state("");
@@ -160,6 +187,7 @@ function call(scene, level) {
   }
 
   async function finish() {
+    hangUp();
     if (busy) return;
     if (teacher || !turns) return talk();
     busy = true;
@@ -192,56 +220,65 @@ function call(scene, level) {
     }
   }
 
-  // Llamada en directo: micrófono abierto y el tutor contesta con voz, sin pulsar nada.
+  // Llamada: micrófono abierto, cada vez que callas te contesta. Sin pulsar nada.
   let line = null, dialing = false;
   const phone = btn("📞 Llamar y hablar seguido", () => line ? hangUp() : dial(), "pri");
   async function dial() {
-    if (dialing) return;
+    if (dialing || busy) return;
     dialing = true; phone.disabled = true; hush(); unlockVoice();
-    state("thinking", "está descolgando…"); status.textContent = "";
-    let session;
+    // iPhone: el contexto de audio tiene que nacer dentro del toque.
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
     try {
-      const { gen, ai } = await connect();
-      session = await gen.getLiveGenerativeModel(ai, {
-        model: LIVE_MODEL, systemInstruction: livePrompt(scene, level),
-        generationConfig: {
-          responseModalities: [gen.ResponseModality.AUDIO],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: /Sofia|Elena|Francesca|Giulia|Conti/.test(scene[3]) ? "Kore" : "Puck" } } },
-        },
-      }).connect();
-      const audio = await gen.startAudioConversation(session);
-      if (gone()) { await audio.stop(); await session.close(); return; }
-      await session.sendTextRealtime("(Descuelga y empieza tú la conversación.)");
-      line = { session, audio, start: Date.now() };
-      // La librería no avisa si el servidor corta ni al cambiar de pantalla: se vigila.
-      line.watch = setInterval(() => {
-        if (gone()) hangUp();
-        else if (!session.inConversation) hangUp("Se ha cortado la llamada (duran unos 10 minutos como mucho). Vuelve a llamar.");
-      }, 1000);
+      await ctx.resume();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (gone()) { stream.getTracks().forEach(x => x.stop()); ctx.close(); return; }
+      const source = ctx.createMediaStreamSource(stream);
+      // shortcut: ScriptProcessor está obsoleto pero va en todos los móviles; pasar a AudioWorklet si lo quitan.
+      const node = ctx.createScriptProcessor(4096, 1, 1);
+      const call = line = { listening: false, chunks: [], turn: null, start: Date.now(), said: false };
+      const listen = () => {
+        if (line !== call) return;
+        Object.assign(call, { listening: true, chunks: [], turn: { voice: 0, quiet: 0, total: 0 } });
+        state("listening", "te escucha…"); status.textContent = "Habla; cuando te calles te contesta.";
+      };
+      node.onaudioprocess = async e => {
+        if (line !== call) return;
+        if (gone()) return hangUp();
+        if (!call.listening) return;
+        const samples = e.inputBuffer.getChannelData(0);
+        const level = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+        call.chunks.push(new Float32Array(samples));
+        const done = L.hear(call.turn, level, samples.length / ctx.sampleRate * 1000);
+        if (!call.turn.voice) call.chunks = call.chunks.slice(-4); // solo un poco de margen antes de hablar
+        if (!done) return;
+        call.listening = false;
+        const bytes = L.wav(call.chunks, ctx.sampleRate);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+        if (await send(undefined, btoa(bin))) listen();
+        else hangUp(status.textContent);
+      };
+      source.connect(node); node.connect(ctx.destination);
+      call.close = () => { node.onaudioprocess = null; source.disconnect(); node.disconnect(); stream.getTracks().forEach(x => x.stop()); ctx.close(); };
       phone.textContent = "📵 Colgar";
-      state("talking", "está al teléfono");
-      status.textContent = "Habla cuando quieras. Te escucha todo el rato.";
+      if (!history.length && !await send(null)) return hangUp(status.textContent);
+      listen();
     } catch (e) {
-      session?.close();
+      ctx.close();
       state("");
-      status.textContent = /NotAllowed|Permission/.test(`${e.name} ${e.message}`) ? "Da permiso al micrófono para poder llamar." : explain(e);
+      status.textContent = /NotAllowed|Permission/.test(`${e.name} ${e.message}`) ? "Da permiso al micrófono para poder llamar." : "Este móvil no deja usar el micrófono aquí.";
     } finally {
       dialing = false; phone.disabled = false;
     }
   }
-  async function hangUp(why = "Llamada terminada.") {
+  function hangUp(why = "Llamada terminada.") {
     if (!line) return;
-    const { session, audio, start, watch } = line;
+    const { close, start } = line;
     line = null;
-    clearInterval(watch);
+    close?.(); hush();
     phone.textContent = "📞 Llamar y hablar seguido";
     state(""); status.textContent = why;
-    await audio.stop(); await session.close();
-    const secs = Math.round((Date.now() - start) / 1000);
-    const d = L.today(S);
-    d.secs += secs;
-    // Menos de un minuto no cuenta como conversación.
-    if (secs >= 60) { S.talks++; d.talks++; reward(15); }
+    L.today(S).secs += Math.min(1800, Math.round((Date.now() - start) / 1000));
     persist();
   }
 

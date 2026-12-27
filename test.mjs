@@ -62,4 +62,11 @@ assert.equal(L.restore('{"xp":5,"progress":{},"mine":"x","key":"k"}').mine.lengt
   const missing = UNITS.flatMap(u => u.items).filter(([it]) => !/\bIker\b/.test(it) && !(index[it] && existsSync(new URL("./audio/" + index[it], import.meta.url))));
   if (missing.length) throw new Error(`frases sin audio: ${missing.length} (ejecuta node audio.mjs)`);
 }
+{
+  const { hear, wav } = await import("./logic.js");
+  const turn = { voice: 0, quiet: 0, total: 0 };
+  if (hear(turn, 0, 5000) || hear(turn, 0.1, 500) || hear(turn, 0, 800) || !hear(turn, 0, 500)) throw new Error("fin de turno mal detectado");
+  const w = wav([new Float32Array(48000)], 48000);
+  if (w.length !== 44 + 32000 || new DataView(w.buffer).getUint32(24, true) !== 16000) throw new Error("WAV mal formado");
+}
 console.log("ok", all.length, "tarjetas,", UNITS.length, "unidades");

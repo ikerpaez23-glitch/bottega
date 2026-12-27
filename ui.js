@@ -94,14 +94,18 @@ function deviceVoice(text, rate, onDone) {
   if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
+export function play(url, rate = prefs.rate, onDone, onFail) {
+  hush();
+  player.src = url;
+  player.defaultPlaybackRate = player.playbackRate = rate / 0.9; // 0.9 = velocidad «Normal»
+  player.onended = player.onerror = onDone ?? null;
+  player.play().catch(e => { if (e.name === "AbortError") onDone?.(); else onFail?.(); });
+}
 export function say(text, rate = prefs.rate, onDone) {
   hush();
   const file = clips[text];
   if (!file) return deviceVoice(text, rate, onDone);
-  player.src = "audio/" + file;
-  player.defaultPlaybackRate = player.playbackRate = rate / 0.9; // 0.9 = velocidad «Normal»
-  player.onended = onDone ?? null;
-  player.play().catch(e => { if (e.name !== "AbortError") deviceVoice(text, rate, onDone); });
+  play("audio/" + file, rate, onDone, () => deviceVoice(text, rate, onDone));
 }
 // iPhone solo deja sonar la voz si arranca desde un toque, antes de esperar a la red.
 export const unlockVoice = () => window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));

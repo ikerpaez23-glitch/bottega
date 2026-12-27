@@ -203,3 +203,23 @@ export function bestVoice(voices) {
   };
   return voices.filter(v => v.lang.replace("_", "-") === "it-IT").sort((a, b) => score(b) - score(a))[0];
 }
+
+// Llamada: el turno acaba tras hablar y callar 1,2 s (o a los 20 s).
+export function hear(turn, level, ms) {
+  if (level > 0.02) { turn.voice += ms; turn.quiet = 0; } else turn.quiet += ms;
+  turn.total = turn.voice ? turn.total + ms : 0;
+  return turn.voice >= 250 && (turn.quiet >= 1200 || turn.total >= 20000);
+}
+
+// Trozos de micrófono (Float32) a WAV de 16 bits, reducidos a unos 16 kHz.
+export function wav(chunks, rate) {
+  const step = Math.max(1, Math.floor(rate / 16000)), out = rate / step;
+  const all = chunks.flatMap(c => Array.from(c)), n = Math.floor(all.length / step);
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const text = (at, s) => [...s].forEach((ch, i) => v.setUint8(at + i, ch.charCodeAt(0)));
+  text(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); text(8, "WAVEfmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, out, true); v.setUint32(28, out * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); text(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, all[i * step])) * 32767, true);
+  return new Uint8Array(v.buffer);
+}
