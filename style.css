@@ -128,3 +128,28 @@ ol li{margin-bottom:.3rem}
 @keyframes talk{from{transform:scaleY(.25)}to{transform:scaleY(1.2)}}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
 .call .mic{justify-self:center;width:112px;height:112px;border-radius:50%;background:var(--acc);border-color:color-mix(in srgb,var(--acc),#000 30%);color:var(--on);font-size:1rem}
+
+/* ---------- chispa ---------- */
+:root{--acc:#2f9e44;--on:#fff;--gold:#ffb703;--ok:#1b7f35;--okbg:#d8f5df}
+:root[data-theme=dark]{--acc:#58c25a;--on:#08240c;--gold:#ffc533}
+@media(prefers-color-scheme:dark){:root[data-theme=auto]{--acc:#58c25a;--on:#08240c;--gold:#ffc533}}
+button.pri{font-weight:800;letter-spacing:.02em;border-bottom-width:6px;min-height:54px}
+.choice{border-bottom-width:5px;animation:up .2s}
+.choice.hit{background:var(--okbg);border-color:var(--ok);color:var(--ok);opacity:1;animation:pop .35s}
+.choice.miss{background:var(--badbg);border-color:var(--bad);color:var(--bad);opacity:1;animation:shake .35s}
+.bar{height:16px}.bar i{background-image:linear-gradient(#ffffff55 0 35%,#0000 35%);transition:width .6s cubic-bezier(.3,1.6,.5,1)}
+.sheet strong{font-size:1.3rem}
+.combo{font-weight:800;color:#e8590c;animation:pop .4s}
+.fly{position:fixed;left:50%;bottom:35%;translate:-50%;font:800 2rem system-ui;color:var(--gold);text-shadow:0 2px 0 #0006;pointer-events:none;z-index:4;animation:fly .9s ease-out forwards}
+.flame{font-size:7rem;line-height:1;animation:pop .6s,bob 1.6s .6s infinite}
+.huge{font:900 4.5rem/1 system-ui;color:#e8590c;margin:0;animation:pop .6s}
+.week{display:flex;gap:.5rem}.week span{width:2.4rem;aspect-ratio:1;display:grid;place-content:center;border-radius:50%;background:var(--line);font-weight:700}
+.week span.on{background:#e8590c;color:#fff}
+.stars{color:var(--gold);letter-spacing:.15em;line-height:1}
+.chest-node{font-size:2.6rem;border:0;background:none;filter:grayscale(1);opacity:.6}
+.chest-node.ready{filter:none;opacity:1;animation:wiggle 1.2s infinite}
+.chapter.c5{--ch:#d6336c}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes fly{from{opacity:0;transform:translateY(20px) scale(.7)}30%{opacity:1}to{opacity:0;transform:translateY(-90px)}}
+@keyframes wiggle{20%{transform:rotate(-12deg)}40%{transform:rotate(12deg)}60%{transform:rotate(0)}}

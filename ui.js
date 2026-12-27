@@ -40,6 +40,13 @@ export function bar(value, max, label) {
   n.setAttribute("aria-valuemax", max);
   return n;
 }
+// «+2 XP» que sube flotando
+export function fly(text) {
+  if (!prefs.anim) return;
+  const n = el("div", { className: "fly", aria: "" }, text);
+  document.body.append(n);
+  setTimeout(() => n.remove(), 900);
+}
 export function toast(text) {
   const t = el("div", { className: "toast", role: "status" }, text);
   document.body.append(t);

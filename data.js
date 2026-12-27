@@ -116,7 +116,45 @@ unit("falsos", "🎭", "Falsos amigos y expresiones",
 "Parecen español pero no: salire es subir, guardare es mirar, burro es mantequilla, squisito es riquísimo.",
 `largo=ancho|la carta=el papel / la tarjeta|squisito=riquísimo|il gambero=la gamba (marisco)|la gamba=la pierna|la seggiola=la silla (coloquial)|esperto=experto|il cartello=el letrero|la mensa=el comedor|imbarazzata=avergonzada|la camera=la habitación|il topo=el ratón|il mantello=la capa|subito=enseguida|Dai!=¡Venga!|Magari!=¡Ojalá!|Boh=Ni idea|Figurati!=¡No hay de qué!|In bocca al lupo=Mucha suerte|Crepi!=¡Gracias! (respuesta a la suerte)|Che figata!=¡Qué pasada!|Non vedo l'ora=Tengo muchas ganas|Ci sta=Tiene sentido / me apunto|Meno male=Menos mal|Che peccato=Qué pena|Mi raccomando=Te lo pido / no te olvides|Tutto a posto?=¿Todo bien?`,
 [["In bocca al lupo!", "Crepi!", "Prego!", "Salute, bocca!"]]),
+
+unit("preguntas", "❓", "Hacer preguntas",
+"En italiano la pregunta suele ser igual que la frase afirmativa: cambia la entonación. Las palabras clave: chi, che cosa, dove, quando, perché, come, quanto.",
+`chi=quién|che cosa=qué|dove=dónde|quando=cuándo|perché=por qué / porque|come=cómo|quanto=cuánto|quale=cuál|Da dove viene?=¿De dónde viene usted?|Dove si trova?=¿Dónde se encuentra?|Quando arriva?=¿Cuándo llega?|Perché no?=¿Por qué no?|Come va?=¿Qué tal va?|Chi è il responsabile?=¿Quién es el encargado?|Quale vuole?=¿Cuál quiere?|Quanti ne vuole?=¿Cuántos quiere?|C'è un bagno qui?=¿Hay un baño aquí?|Mi sa dire l'ora?=¿Me puede decir la hora?|Avete questo modello?=¿Tienen este modelo?|Si può pagare qui?=¿Se puede pagar aquí?`,
+[["Quanti ne vuole?", "Ne prendo due, grazie.", "Sono le due.", "Al secondo piano."], ["Da dove viene?", "Vengo dalla Spagna.", "Vengo alle otto.", "Costa dieci euro."]]),
+
+unit("personas", "👨‍👩‍👧", "Personas y familia",
+"Con familiares en singular no se pone artículo: mia madre, tuo fratello. En plural sí: i miei genitori.",
+`la madre=la madre|il padre=el padre|i genitori=los padres|il fratello=el hermano|la sorella=la hermana|il figlio=el hijo|la figlia=la hija|i nonni=los abuelos|lo zio=el tío|il cugino=el primo|il marito=el marido|la moglie=la esposa|il fidanzato=el novio|la fidanzata=la novia|il ragazzo=el chico|la ragazza=la chica|la signora=la señora|il signore=el señor|l'amica=la amiga|mia madre=mi madre|È per mio padre=Es para mi padre|Siamo in quattro=Somos cuatro|Quanti anni ha?=¿Cuántos años tiene?|Ho vent'anni=Tengo veinte años`,
+[["È per sua figlia?", "Sì, ha sei anni.", "Sì, sono le sei.", "No, è a destra."]]),
+
+unit("meteo", "🌦️", "El tiempo que hace",
+"Para el tiempo se usa fare: fa caldo, fa freddo, fa bel tempo. Llover es piovere: piove, sta piovendo.",
+`Che tempo fa?=¿Qué tiempo hace?|Fa caldo=Hace calor|Fa freddo=Hace frío|Fa bel tempo=Hace buen tiempo|Fa brutto tempo=Hace mal tiempo|Piove=Llueve|Nevica=Nieva|C'è il sole=Hace sol|C'è vento=Hace viento|la pioggia=la lluvia|la neve=la nieve|il temporale=la tormenta|la nuvola=la nube|la nebbia=la niebla|la primavera=la primavera|l'estate=el verano|l'autunno=el otoño|l'inverno=el invierno|Sta per piovere=Está a punto de llover|Che afa!=¡Qué bochorno!|Le serve un ombrello?=¿Necesita un paraguas?|la temperatura=la temperatura`,
+[["Che pioggia!", "Vuole un ombrello?", "Vuole un gelato?", "Buona notte!"]]),
+
+unit("pasado", "⏪", "Contar lo que pasó",
+"El passato prossimo se forma como el perfecto: ho venduto. Los verbos de movimiento usan essere y concuerdan: sono andata, siamo arrivati.",
+`Ho venduto=He vendido|Ho comprato=He comprado|Ho pagato=He pagado|Sono andato=He ido|Sono arrivata=He llegado (mujer)|Ho visto il Duomo=He visto la catedral|Ho dimenticato=Se me ha olvidado|Ho lasciato qui la borsa=He dejado aquí el bolso|Ha già pagato?=¿Ya ha pagado?|Non ho ancora finito=Todavía no he terminado|Sono appena tornato=Acabo de volver|Ieri ho lavorato=Ayer trabajé|La settimana scorsa=la semana pasada|un'ora fa=hace una hora|già=ya|ancora=todavía|appena=apenas / recién|È successo qualcosa?=¿Ha pasado algo?|Mi è caduto=Se me ha caído|Si è rotto=Se ha roto`,
+[["Ha già pagato?", "Sì, con la carta.", "Sì, domani.", "No, fa freddo."]]),
+
+unit("futuro", "⏩", "Planes y futuro",
+"Para planes cercanos basta el presente: domani lavoro. El futuro: parlerò, parlerai, parlerà.",
+`Domani lavoro=Mañana trabajo|Ci vediamo stasera=Nos vemos esta noche|Stasera esco=Esta noche salgo|La prossima settimana=la semana que viene|il mese prossimo=el mes que viene|tra poco=dentro de poco|tra un'ora=dentro de una hora|dopodomani=pasado mañana|Arriverà domani=Llegará mañana|Torno subito=Vuelvo enseguida|Ti chiamo dopo=Te llamo luego|Vorrei visitare Roma=Me gustaría visitar Roma|Andiamo a mangiare?=¿Vamos a comer?|Che fai stasera?=¿Qué haces esta noche?|Sarò in negozio=Estaré en la tienda|Vedremo=Ya veremos|Ci penso io=Yo me encargo|Non vedo l'ora di tornare=Tengo muchas ganas de volver|il progetto=el proyecto|l'appuntamento=la cita`),
+
+unit("conectores", "🔗", "Hablar seguido",
+"Estas palabras unen frases y hacen que suenes natural: allora, quindi, però, comunque.",
+`e=y|ma=pero|però=sin embargo|allora=entonces / bueno|quindi=por lo tanto|comunque=de todas formas|anche=también|neanche=tampoco|invece=en cambio|mentre=mientras|se=si|oppure=o bien|infatti=de hecho|insomma=en resumen|cioè=o sea|prima=antes|poi=luego|alla fine=al final|per esempio=por ejemplo|secondo me=en mi opinión|a dire il vero=a decir verdad|dipende=depende|senz'altro=sin duda|più o meno=más o menos`),
+
+unit("opiniones", "💭", "Gustos y opiniones",
+"Mi piace + singular, mi piacciono + plural: mi piace la borsa, mi piacciono le borse.",
+`Mi piace=Me gusta|Mi piacciono queste=Me gustan estas|Non mi piace=No me gusta|Che bello!=¡Qué bonito!|Che carino!=¡Qué mono!|Preferisco questo=Prefiero este|Mi sembra caro=Me parece caro|Secondo Lei?=¿Según usted?|Sono indeciso=Estoy indeciso|Ha gusto=Tiene buen gusto|È elegante=Es elegante|È troppo vistoso=Es demasiado llamativo|Fa per me=Es para mí|Non fa per me=No va conmigo|Mi ha convinto=Me ha convencido|Penso di sì=Creo que sí|Penso di no=Creo que no|Hai ragione=Tienes razón|Sono d'accordo=Estoy de acuerdo|Magari un'altra volta=Quizá otra vez`,
+[["Le piace questa sciarpa?", "Sì, è molto elegante.", "Sì, piove.", "Siamo in due."]]),
+
+unit("telefono", "📱", "Teléfono y mensajes",
+"Al teléfono se contesta Pronto? y para pedir que te repitan: Può ripetere? Non si sente bene.",
+`Pronto?=¿Diga?|Chi parla?=¿Quién habla?|Sono Iker del negozio=Soy Iker, de la tienda|Un momento, glielo passo=Un momento, se lo paso|Non si sente bene=No se oye bien|Richiamo più tardi=Vuelvo a llamar más tarde|Ha sbagliato numero=Se ha equivocado de número|il numero=el número|il messaggio=el mensaje|Mandami la posizione=Mándame la ubicación|Ti mando una foto=Te mando una foto|Sono in ritardo, scusa=Llego tarde, perdona|Arrivo tra dieci minuti=Llego en diez minutos|Il telefono è scarico=El móvil no tiene batería|C'è campo?=¿Hay cobertura?|la chiamata=la llamada|lasciare un messaggio=dejar un mensaje|l'indirizzo=la dirección`,
+[["Pronto, chi parla?", "Sono Iker del negozio.", "Sono le nove.", "In contanti."]]),
 ];
 
 // Unidades que cuentan para «preparado para la tienda»
-export const SHOP_IDS = ["saludos", "cortesia", "numeros", "pago", "recuerdos", "colores", "tallas", "ropa", "atender", "vender", "tiempo", "camino", "problemas", "trabajo"];
+export const SHOP_IDS = ["saludos", "cortesia", "numeros", "pago", "recuerdos", "colores", "tallas", "ropa", "atender", "vender", "preguntas", "opiniones", "tiempo", "camino", "problemas", "trabajo"];

@@ -1,6 +1,6 @@
 // Navegación, bienvenida y recorrido.
 import * as L from "./logic.js";
-import { S, allUnits, allItems, persist, applyTheme, el, btn, show, bar, say, speech, cat, toast } from "./ui.js";
+import { S, allUnits, allItems, persist, applyTheme, el, btn, show, bar, say, speech, cat, toast, chime, confetti, checkAchievements } from "./ui.js";
 import { lesson, prices, placement } from "./lesson.js";
 import { goals, stats, settings } from "./more.js";
 import { talk } from "./tutor.js";
@@ -9,7 +9,7 @@ import { PLAYERS } from "./config.js";
 import { skyline, face } from "./art.js";
 
 const DEADLINE = "2027-03-15";
-const CHAPTERS = [[0, "Primeros pasos", "c1"], [4, "En la bottega", "c2"], [10, "Per le strade di Firenze", "c3"], [16, "La vita in Italia", "c4"]];
+const CHAPTERS = [[0, "Primeros pasos", "c1"], [4, "En la bottega", "c2"], [10, "Per le strade di Firenze", "c3"], [16, "La vita in Italia", "c4"], [24, "Parlare sul serio", "c5"]];
 
 function mascot() {
   const d = L.today(S), away = S.last && S.last !== L.dayKey() && !L.liveStreak(S);
@@ -30,20 +30,31 @@ function home() {
   const days = Math.ceil((new Date(DEADLINE) - now) / 864e5);
   const d = L.today(S);
 
+  // Un cofre cada tres unidades: se abre al superar la tercera.
+  const chest = i => {
+    const quest = { id: `chest:${i}`, done: i < open, reward: 25 };
+    const opened = S.claimed[quest.id];
+    return el("li", { className: "node" }, btn(opened ? "✨" : "🎁", () => {
+      if (opened) return toast("Este cofre ya está vacío.");
+      if (!L.claim(S, quest)) return toast("Supera las unidades anteriores para abrirlo.");
+      chime("win"); confetti(); toast("¡Cofre abierto! +25 XP"); checkAchievements(); persist(); dispatchEvent(new Event("xp")); home();
+    }, `chest-node ${quest.done && !opened ? "ready" : ""}`, "Cofre de premio"));
+  };
   const unitCard = (u, i) => {
     const locked = i > open && u.id !== "mine";
     const disc = btn(locked ? "🔒" : u.icon, () => locked ? toast("Completa antes la unidad anterior.") : unitScreen(u), "disc", `${u.name}${locked ? " (bloqueada)" : ""}`);
     const ring = el("span", { className: "ring" }, disc);
     ring.style.setProperty("--p", `${Math.round(100 * L.unitRatio(u, S.progress))}%`);
     return el("li", { className: `node ${locked ? "locked" : ""} ${L.unitRatio(u, S.progress, 3) >= 0.9 ? "gold" : ""} ${i === open ? "current" : ""} p${i % 4}` },
-      i === open && el("b", { className: "here" }, "¡Aquí!"), ring, el("span", {}, u.name));
+      i === open && el("b", { className: "here" }, "¡Aquí!"), ring, el("span", {}, u.name),
+      !locked && el("span", { className: "stars", aria: "Estrellas" }, [0.3, 0.6, 0.9].map(t => L.unitRatio(u, S.progress, 3) >= t ? "★" : "☆").join("")));
   };
   const all = allUnits();
   const chapters = CHAPTERS.map(([from, name, color], c) => {
     const to = CHAPTERS[c + 1]?.[0] ?? all.length;
     return el("section", { className: `chapter ${color}` },
       el("header", {}, el("small", {}, `Capítulo ${c + 1}`), el("h2", {}, name)),
-      el("ol", { className: "path" }, all.slice(from, to).map((u, i) => unitCard(u, from + i))));
+      el("ol", { className: "path" }, all.slice(from, to).flatMap((u, i) => (from + i) % 3 === 2 ? [unitCard(u, from + i), chest(from + i)] : [unitCard(u, from + i)])));
   });
 
   const goalRing = el("div", { className: "goal", role: "img", aria: `Objetivo de hoy: ${d.xp} de ${S.goal} XP` }, el("b", {}, `${Math.min(d.xp, S.goal)}`), el("small", {}, `/${S.goal} XP`));

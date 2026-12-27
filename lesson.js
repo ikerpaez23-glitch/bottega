@@ -1,7 +1,7 @@
 // Lecciones, precios de oído y prueba de nivel.
 import { UNITS } from "./data.js";
 import * as L from "./logic.js";
-import { S, allItems, persist, el, btn, show, shuffle, bar, say, SR, mic, answerBox, chime, confetti, speech, reward } from "./ui.js";
+import { S, allItems, persist, el, btn, show, shuffle, bar, say, SR, mic, answerBox, chime, confetti, speech, reward, cat, fly } from "./ui.js";
 
 const words = t => t.split(" ").filter(Boolean);
 
@@ -15,7 +15,11 @@ function options(item, i, pool) {
   return shuffle(out);
 }
 const choiceList = (opts, right, done, lang) => el("div", { className: "stack" },
-  opts.map(o => { const b = btn(o, () => done(o === right), "choice"); if (lang) b.lang = lang; return b; }));
+  opts.map(o => { const b = btn(o, () => {
+    b.classList.add(o === right ? "hit" : "miss");
+    if (o !== right) [...b.parentNode.children].find(x => x.textContent === right)?.classList.add("hit");
+    done(o === right);
+  }, "choice"); if (lang) b.lang = lang; return b; }));
 const listenRow = it => el("div", { className: "row" }, btn("🔊 Escuchar", () => say(it), "grow"), btn("🐢", () => say(it, 0.6), "", "Escuchar despacio"));
 const title = t => el("h2", {}, t);
 const big = (t, lang) => el("p", { className: "big", lang: lang ?? "es" }, t);
@@ -109,7 +113,8 @@ export function lesson(items, { onExit, unit, review = false } = {}) {
   fresh.forEach(i => queue.push({ kind: ["listen", "reverse", words(i[0]).length >= 3 ? "order" : "listen"][Math.floor(Math.random() * 3)], item: i }));
   for (const d of shuffle(unit?.talk ?? []).slice(0, 2)) queue.push({ kind: "dialog", item: d });
 
-  let done = 0, mistakes = 0, good = 0, earned = 0, last = Date.now();
+  let done = 0, mistakes = 0, good = 0, earned = 0, combo = 0, last = Date.now();
+  const firstToday = S.last !== L.dayKey();
   const failed = new Set(), promoted = new Set();
   const day = () => L.today(S);
 
@@ -159,16 +164,23 @@ export function lesson(items, { onExit, unit, review = false } = {}) {
       const isDialog = q.kind === "dialog";
       const [it, es] = q.item;
       chime(ok ? "ok" : "bad");
-      if (ok) { done++; good++; day().ok++; earned += 2; reward(2); }
-      else { mistakes++; day().bad++; queue.push(q.kind === "speak" ? { ...q, kind: "choose" } : q); }
+      let bonus = 0;
+      if (ok) {
+        done++; good++; day().ok++; combo++;
+        bonus = combo % 5 === 0 ? 3 : 0; // premio por encadenar aciertos
+        earned += 2 + bonus; reward(2 + bonus); fly(`+${2 + bonus} XP`);
+      } else { combo = 0; mistakes++; day().bad++; queue.push(q.kind === "speak" ? { ...q, kind: "choose" } : q); }
       if (!isDialog) { record(q.item, ok); say(it); }
       else say(es);
       persist();
       body.querySelectorAll("button, input").forEach(n => { n.disabled = true; });
       const go = btn("Continuar", next, "pri");
       feedback.className = "stack sheet " + (ok ? "good" : "wrong");
+      if (bonus) chime("win");
       feedback.append(
-        el("strong", {}, ok ? ["¡Bravo!", "¡Perfetto!", "¡Benissimo!", "¡Ottimo!"][done % 4] : "Casi. La respuesta era:"),
+        el("div", { className: "row" }, cat(ok ? "party" : "sad", 52),
+          el("strong", {}, ok ? ["¡Bravo!", "¡Perfetto!", "¡Benissimo!", "¡Ottimo!", "¡Grande!", "¡Fantastico!"][done % 6] : "Casi. La respuesta era:")),
+        combo >= 3 && el("p", { className: "combo" }, `🔥 ${combo} seguidas${bonus ? " · +3 XP extra" : ""}`),
         el("p", {}, isDialog ? es : `${it} = ${q.item[1]}`), go);
       go.focus();
       go.scrollIntoView({ block: "nearest" });
@@ -184,13 +196,21 @@ export function lesson(items, { onExit, unit, review = false } = {}) {
     if (perfect) { S.perfects++; day().perfect++; }
     reward(bonus);
     chime("win"); confetti();
-    show(el("div", { className: "stack center" },
+    const summary = () => show(el("div", { className: "stack center" },
       speech("party", perfect ? "¡Sin un solo fallo! Sono fiero di te." : "¡Lección terminada! Cada fallo de hoy es una palabra que mañana sabrás."),
       el("div", { className: "tiles stats" },
         el("p", {}, el("b", {}, "+" + (earned + bonus)), "XP"),
         el("p", {}, el("b", {}, Math.round(100 * good / Math.max(1, good + mistakes)) + "%"), "aciertos"),
         el("p", {}, el("b", {}, "🔥 " + L.liveStreak(S)), "racha")),
       btn("Continuar", onExit, "pri")));
+    if (!firstToday) return summary();
+    // primera lección del día: fiesta de la racha
+    const streak = L.liveStreak(S);
+    show(el("div", { className: "stack center" }, el("div", { className: "flame" }, "🔥"),
+      el("p", { className: "huge" }, String(streak)), el("h1", {}, streak === 1 ? "¡Racha encendida!" : `¡${streak} días seguidos!`),
+      el("div", { className: "week" }, L.lastDays(7).map(k => el("span", { className: S.days[k]?.xp ? "on" : "" },
+        "DLMXJVS"[new Date(k + "T12:00").getDay()]))),
+      btn("Continuar", summary, "pri")));
   }
   next();
 }
