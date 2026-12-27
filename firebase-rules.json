@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "liga": {
+      ".read": true,
+      "$player": {
+        ".write": "$player === 'iker' || $player === 'miriam' || $player === 'hanna'",
+        ".validate": "newData.hasChildren(['name','xp','week','weekXp','streak']) && newData.child('name').isString() && newData.child('name').val().length <= 30 && newData.child('xp').isNumber() && newData.child('weekXp').isNumber()"
+      }
+    }
+  }
+}
